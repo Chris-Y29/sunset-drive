@@ -322,12 +322,12 @@ function makeCar(paint,light,shade,hero){
 }
 const cars=[makeCar('#f62652','#ff9d70','#961345',true),makeCar('#29aed0','#81fffa','#335084'),makeCar('#f90','#fff08f','#b44443'),makeCar('#c4beda','#fff5d5','#5f5b88')];
 let pos=0,lane=0,target=0,speed=0,elapsed=0,boost=0,shake=0,hits=0,objects=[],clock=0,noticeTime=0;
-let jump=0,slip=0,shield=false,cruise=200,wave=0;
+let jump=0,launchHeight=0,slip=0,shield=false,cruise=200,wave=0;
 let pierce=false,phase=0,shatter=0,shatterLane=0;
-const lanes=3, laneWidth=2/lanes,flight=1.35;
+const lanes=3, laneWidth=2/lanes,flight=3;
 const items={
   boost:['#52edff','箭头加速'],
-  spring:['#85ff91','弹簧飞跃'],
+  spring:['#85ff91','弹簧腾空 3 秒'],
   shield:['#cf9aff','护盾挡一次'],
   heal:['#ff739c','治疗清零'],
   pierce:['#ff963e','穿甲撞碎 1 辆'],
@@ -423,13 +423,17 @@ function pad(obj){
     poly('#91ffff',u-w,a.y,v,b.y,u+w,a.y,u+w,a.y+h*.28,v,b.y+h*.28,u-w,a.y+h*.4)
   }
 }
+function jumpHeight(){
+  const t=1-jump/flight;
+  return t<.5?1-(1-launchHeight)*(1-2*t)**2:4*t*(1-t)
+}
 function drawCar(x,y,w,type,lean){
   const h=w*.525;
   c.save();c.translate(round(x),round(y));
   c.fillStyle='#0b08258c';c.beginPath();c.ellipse(0,-w*.015,w*.55,w*.08,0,0,2*PI);c.fill();
   if(!type){
     if(jump>0){
-      const lift=4*jump*(flight-jump)/(flight*flight);
+      const lift=jumpHeight();
       c.translate(0,-lift*min(106,55+w*.39));c.scale(1+lift*.12,1+lift*.12)
     }
     if(slip>0){
@@ -548,7 +552,7 @@ function start(){
   objects=[{z:76,lane:0,item:'spring'},{z:108,lane:0,type:2},{z:212,lane:1,type:1},
     {z:246,lane:-1,item:'boost'},{z:246,lane:0,item:'banana'}];
   seed=10+floor(Math.random()*20000);
-  notify('保持直行，踩弹簧飞跃','#c4ffaf',2.8);note(330,.35,.5,'triangle',880);last=performance.now();hud()
+  notify('保持直行，踩弹簧腾空 3 秒','#c4ffaf',2.8);note(330,.35,.5,'triangle',880);last=performance.now();hud()
 }
 function pause(){
   if(mode==='paused'){start();return}
@@ -586,7 +590,7 @@ function hud(){
   if(phase>0)effects.push('虚化 '+(Math.ceil(phase*10)/10).toFixed(1)+'s');
   if(pierce)effects.push('穿甲 ×1');
   if(shield)effects.push('护盾 ×1');
-  if(jump>0)effects.push('腾空');
+  if(jump>0)effects.push('腾空 '+(Math.ceil(jump*10-1e-8)/10).toFixed(1)+'s');
   if(slip>0)effects.push('打滑 '+slip.toFixed(1)+'s');
   if(boost>0)effects.push('加速 '+boost.toFixed(1)+'s');
   const status=effects.map(effect=>'<span>'+effect+'</span>').join('');
@@ -596,8 +600,8 @@ function hud(){
 function collect(o){
   o.hit=true;
   if(o.item==='spring'){
-    jump=flight;slip=0;speed=max(speed,200);
-    notify('弹簧飞跃','#a0ffab',1);note(165,.38,.52,'triangle',990);note(660,.35,.25,'sine',330,.28)
+    launchHeight=jumpHeight();jump=flight;slip=0;speed=max(speed,200);
+    notify('空中换道也能拾取道具','#a0ffab',1.2);note(165,.38,.52,'triangle',990);note(660,.35,.25,'sine',330,.28)
   }else if(o.item==='boost'){
     boost=2.35;notify('极速推进','#8cffff',1.05);note(190,.6,.34,'triangle',1120)
   }else if(o.item==='shield'){
@@ -645,7 +649,7 @@ function update(dt){
   }
   boost=max(0,boost-dt);shake=max(0,shake-dt);noticeTime-=dt;
   phase=phase>dt+1e-9?phase-dt:0;shatter=max(0,shatter-dt);
-  jump=max(0,jump-dt);slip=max(0,slip-dt);
+  jump=jump>dt+1e-9?jump-dt:0;slip=max(0,slip-dt);
   const step=dt*(slip>0?1.55:4.8);
   lane+=limit(target-lane,-step,step);
   const top=cruise+(boost>0?90:0);
@@ -653,8 +657,8 @@ function update(dt){
   const travel=speed/3.6*dt;pos+=travel;
   for(const o of objects){
     o.z-=travel-(!o.item||o.item==='spring'?19*dt:0);
-    if(o.hit||o.passed||jump>0||o.z>(o.item?2:5)||o.z< -1.5||!overlap(lane,.56,o.lane,.54,.86))continue;
-    if(!o.item&&phase>0){o.passed=true;continue}
+    if(o.hit||o.passed||o.z>(o.item?2:5)||o.z< -1.5||!overlap(lane,.56,o.lane,.54,.86))continue;
+    if(!o.item&&(jump>0||phase>0)){o.passed=true;continue}
     collect(o);
     if(mode==='end')return
   }
