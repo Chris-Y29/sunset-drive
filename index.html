@@ -627,7 +627,10 @@ function collect(o){
     notify('撞车 '+hits+'/3','#ffb18d',1.1);note(130,.4,.48,'sawtooth',24)
   }
 }
-const pickups=['pierce','spring','phase','boost','shield','heal','spring','boost','pierce','shield','spring','boost'];
+const pickups=[
+  'pierce','spring','phase','boost','shield','heal','spring','boost','pierce','shield',null,'boost',
+  'pierce','spring','phase','boost','shield','heal','spring','boost','pierce','shield','spring','boost'
+];
 function spawnWave(){
   const item=pickups[wave++%pickups.length];
   const z=274+rand()*22,car=floor(rand()*3)-1;
@@ -637,7 +640,7 @@ function spawnWave(){
   if(pair)objects.push({z,lane:other,type:1+floor(rand()*3)});
   // Keep the spring 32 metres behind its car, even while recovering from a crash.
   if(item==='spring')objects.push({z:z-32,lane:car,item});
-  else{
+  else if(item){
     // Keep the next pickup behind the spring until takeoff so it cannot overtake it.
     const spring=objects.find(o=>o.item==='spring'&&o.z>2);
     objects.push({z:spring?spring.z+92:z-30,lane:open,item,spring})
