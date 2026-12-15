@@ -1,0 +1,6 @@
+{
+  "name":"落日疾驰","short_name":"落日疾驰","id":"./","start_url":"./","scope":"./",
+  "lang":"zh-CN","display":"standalone","background_color":"#100e2b","theme_color":"#100e2b",
+  "icons":[{"src":"./icon-192.png","type":"image/png","sizes":"192x192"},{"src":"./icon-512.png","type":"image/png","sizes":"512x512"}]
+}
+

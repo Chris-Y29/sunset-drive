@@ -1,0 +1,18 @@
+const cacheName = 'sunset-drive-v1';
+const assets = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
+  .map(file => new URL(file, self.registration.scope).href);
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  url.search = '';
+  if (event.request.method !== 'GET' || !assets.includes(url.href)) return;
+  event.respondWith(fetch(event.request).catch(async error => {
+    const cached = await (await caches.open(cacheName)).match(url.href);
+    if (!cached) throw error;
+    return cached;
+  }));
+});
