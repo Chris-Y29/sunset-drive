@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
 <title>落日疾驰</title>
-<meta name="description" content="落日疾驰 · 无尽模式。踩弹簧飞越车流，抢护盾，躲香蕉皮。车速越来越快，累计撞车三次就结束。">
+<meta name="description" content="落日疾驰 · 无尽模式。用治疗清零撞车次数，穿甲撞碎前车，虚化穿过车流。撞车计数达到三次就结束。">
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#100e2b;color:#fff;font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;touch-action:none}
@@ -42,7 +42,8 @@ strong{font:italic 900 clamp(26px,5.7vh,66px)/1 Arial;letter-spacing:-.045em;fon
 #damage i{width:clamp(13px,2.8vw,37px);height:.85em;transform:skew(-15deg);background:#ffffff29;border:1px solid #ffffff99}
 #damage i.on{background:#ff5a69;border-color:#ffb298;box-shadow:0 0 9px #ff395d}
 #damage span{margin-right:4px}
-#status{position:absolute;top:calc(100% + 8px);left:0;font-size:clamp(13px,2vh,21px);font-weight:bold;color:#ffde83;white-space:pre}
+#status{position:absolute;top:calc(100% + 8px);left:0;width:88vw;font-size:clamp(13px,2vh,21px);font-weight:bold;color:#ffde83;line-height:1.55}
+#status span{display:inline-block;margin-right:1em}
 #guide{display:grid;grid-template-columns:repeat(2,auto);gap:.65em 1.7em;margin:0 0 3.5vh;font-size:clamp(13px,min(2.6vh,3.7vw),22px);font-weight:bold}
 #guide span{display:flex;align-items:center;gap:.55em}
 #guide img{width:2em;height:2em;image-rendering:pixelated}
@@ -98,6 +99,7 @@ nav button{width:44px;height:44px}
  #notice{top:27%}
 }
 @media(orientation:landscape){
+ #guide{grid-template-columns:repeat(4,auto);column-gap:1em}
  #speed{font-size:7.6dvh}
  #intro h1{margin-bottom:3dvh}
  #intro p{font-size:min(3.7dvh,16px)}
@@ -118,7 +120,7 @@ nav button{width:44px;height:44px}
 <section class="home" id="intro">
 <div class="brand"><i class="stripes"></i>SUNSET DRIVE</div>
 <h1>落日<span>疾驰</span></h1>
-<p><b>无尽模式</b>　逐级提速，累计撞车 3 次结束</p>
+<p><b>无尽模式</b>　撞车满 3 次结束，治疗可清零</p>
 <button class="primary" id="start">开始疾驰</button>
 </section>
 
@@ -321,11 +323,15 @@ function makeCar(paint,light,shade,hero){
 const cars=[makeCar('#f62652','#ff9d70','#961345',true),makeCar('#29aed0','#81fffa','#335084'),makeCar('#f90','#fff08f','#b44443'),makeCar('#c4beda','#fff5d5','#5f5b88')];
 let pos=0,lane=0,target=0,speed=0,elapsed=0,boost=0,shake=0,hits=0,objects=[],clock=0,noticeTime=0;
 let jump=0,slip=0,shield=false,cruise=200,wave=0;
+let pierce=false,phase=0,shatter=0,shatterLane=0;
 const lanes=3, laneWidth=2/lanes,flight=1.35;
 const items={
   boost:['#52edff','箭头加速'],
   spring:['#85ff91','弹簧飞跃'],
   shield:['#cf9aff','护盾挡一次'],
+  heal:['#ff739c','治疗清零'],
+  pierce:['#ff963e','穿甲撞碎 1 辆'],
+  phase:['#71ffdf','虚化穿车 5 秒'],
   banana:['#ffdb45','香蕉皮打滑']
 };
 const icons={};
@@ -339,6 +345,15 @@ for(const [kind,[color,label]] of Object.entries(items)){
   }else if(kind==='banana'){
     poly(color,17,8,23,7,22,17,29,25,35,23,32,30,26,30,21,24,17,34,10,32,15,27,16,22,10,27,5,24,11,22,18,16);
     box('#fff9c2',18,10,3,8);box('#d58732',17,6,6,3)
+  }else if(kind==='heal'){
+    poly(color,5,13,10,8,16,8,20,12,24,8,30,8,35,13,35,20,20,34,5,20);
+    box('white',18,14,4,13);box('white',14,18,12,4)
+  }else if(kind==='pierce'){
+    poly(color,6,25,15,8,23,8,17,19,34,13,20,33,20,23);
+    poly('#fff0a2',6,30,17,16,25,12,18,22)
+  }else if(kind==='phase'){
+    poly(color,8,31,8,17,11,11,16,8,24,8,29,11,32,17,32,31,26,27,20,32,14,27);
+    box('#21103f',14,16,4,6);box('#21103f',22,16,4,6);box('#ecfff9',15,10,9,2)
   }else if(kind==='shield'){
     poly(color,7,11,20,6,33,11,31,24,26,30,20,34,14,30,9,24);
     poly('#702dd3',20,11,29,14,27,23,20,29);
@@ -427,6 +442,17 @@ function drawCar(x,y,w,type,lean){
       c.fillStyle='#aa62ff42';c.strokeStyle='#e1bcff';c.lineWidth=max(2,w*.018);
       c.beginPath();c.ellipse(0,-w*.19,w*.6,w*.36,0,0,PI*2);c.fill();c.stroke()
     }
+    if(pierce){
+      for(const side of [-1,1]){
+        const u=w*.5*side;
+        poly('#ff9235',u*.8,-w*.1,u*1.2,-w*.31,u,-w*.28,u*1.16,-w*.48,u*.71,-w*.24)
+      }
+    }
+    if(phase>0){
+      glow(0,-w*.19,w*.7,'#32ffdd95');
+      for(let i=0;i<8;i++)box('#95fff3',w*(i/7-0.5),w*((clock*1.3+i*.31)%1-.61),2,w*.1);
+      c.globalAlpha=.44+.12*sin(clock*12)
+    }
   }
   c.transform(1,lean*.045,-lean*.19,1,0,0);
   if(!type&&boost>0){
@@ -454,6 +480,18 @@ function draw(){
     }else drawCar(x,p.y,p.w*.417,o.type,0)
   }
   const p=project(0);
+  if(shatter>0){
+    const t=1-shatter/.52,x=p.x+shatterLane*laneWidth*p.w;
+    c.save();c.globalAlpha=1-t;
+    glow(x,p.y-p.w*.17,p.w*.55,'#ff9b35');
+    for(let i=0;i<22;i++){
+      const a=i*2.4,r=p.w*(.12+t*(.36+i%4*.11));
+      const u=x+r*cos(a),v=p.y-p.w*.18+r*sin(a)*.58+p.w*t*(t-.83);
+      const s=p.w*(.025+.014*(i%3));
+      poly(['#ff902d','#fff7bf','#ff4e40','#a39abb'][i%4],u,v,u+s*cos(a),v+s*sin(a),u-s*sin(a),v+s*cos(a))
+    }
+    c.restore()
+  }
   drawCar(p.x+lane*laneWidth*p.w,p.y+sin(clock*29)*.48,mode==='menu'?min(W*.27,196)*(portrait?1.48:1):p.w*.45,0,target-lane);
   if(boost>0)for(let i=0;i<32;i++){
     const k=(i*.317+clock*1.8)%1,side=i%2?1:-1;
@@ -506,7 +544,7 @@ function start(){
   if(mode==='paused'){change('play');last=performance.now();return}
   change('play');resize();
   lane=target=pos=speed=boost=shake=hits=jump=slip=elapsed=wave=beat=nextBeat=0;
-  shield=false;cruise=200;
+  shield=pierce=false;phase=shatter=0;cruise=200;
   objects=[{z:76,lane:0,item:'spring'},{z:108,lane:0,type:2},{z:212,lane:1,type:1},
     {z:246,lane:-1,item:'boost'},{z:246,lane:0,item:'banana'}];
   seed=10+floor(Math.random()*20000);
@@ -516,7 +554,7 @@ function pause(){
   if(mode==='paused'){start();return}
   if(mode!=='play')return;
   change('paused');if(audio)audio.suspend();$('record').textContent=(pos/1000).toFixed(2)+' KM';$('result').textContent='比赛暂停';
-  $('summary').textContent='左右换道 · 撞车 '+hits+'/3\n每 20 秒提速，累计撞车 3 次结束';
+  $('summary').textContent='左右换道 · 撞车 '+hits+'/3\n每 20 秒提速，撞车计数满 3 次结束';
   $('guide').hidden=false;$('again').firstElementChild.textContent='继续比赛'
 }
 let best=0;
@@ -527,7 +565,7 @@ function finish(){
   try{localStorage.setItem(bestKey,String(best))}catch(e){console.warn('无法保存本地纪录',e)}
   $('record').textContent=(floor(pos)/1000).toFixed(3)+' KM';
   $('guide').hidden=true;$('result').textContent='本局结束';
-  $('summary').textContent='累计撞车 3 次　最远 '+(best/1000).toFixed(3)+' km';
+  $('summary').textContent='撞车 3/3　最远 '+(best/1000).toFixed(3)+' km';
   $('again').firstElementChild.textContent='再来一局';
   const tune=[440,330,220];
   tune.forEach((f,i)=>note(f,.48,.42,'triangle',f,i*.13))
@@ -545,11 +583,14 @@ function hud(){
   $('speed').textContent=round(speed);
   $('meter').style.color=boost>0?'#76ffff':'white';
   const effects=[];
+  if(phase>0)effects.push('虚化 '+(Math.ceil(phase*10)/10).toFixed(1)+'s');
+  if(pierce)effects.push('穿甲 ×1');
   if(shield)effects.push('护盾 ×1');
   if(jump>0)effects.push('腾空');
   if(slip>0)effects.push('打滑 '+slip.toFixed(1)+'s');
   if(boost>0)effects.push('加速 '+boost.toFixed(1)+'s');
-  $('status').textContent=effects.join('　');
+  const status=effects.map(effect=>'<span>'+effect+'</span>').join('');
+  if($('status').innerHTML!==status)$('status').innerHTML=status;
   if(noticeTime<=0)$('notice').textContent=''
 }
 function collect(o){
@@ -561,6 +602,17 @@ function collect(o){
     boost=2.35;notify('极速推进','#8cffff',1.05);note(190,.6,.34,'triangle',1120)
   }else if(o.item==='shield'){
     shield=true;notify('护盾就绪','#e6c2ff',1);note(440,.35,.36);note(880,.45,.3,'sine',880,.1)
+  }else if(o.item==='heal'){
+    hits=0;shake=0;
+    notify('治疗 · 撞车清零','#ffafc5',1.2);
+    [523,659,784].forEach((f,i)=>note(f,.32,.3,'sine',f,i*.09))
+  }else if(o.item==='pierce'){
+    pierce=true;notify('穿甲就绪','#ffbc72',1);note(145,.3,.25,'square',510)
+  }else if(o.item==='phase'){
+    phase=5;notify('虚化 · 穿过车流','#85ffe3',1);note(880,.7,.35,'sine',185)
+  }else if(!o.item&&pierce){
+    pierce=false;shatter=.52;shatterLane=o.lane;
+    notify('穿甲击碎','#ffbc72',.85);note(260,.24,.45,'sawtooth',36)
   }else if(shield){
     shield=false;notify('护盾抵挡','#e6c2ff',1);note(980,.38,.4,'triangle',250)
   }else if(o.item==='banana'){
@@ -571,19 +623,17 @@ function collect(o){
     notify('撞车 '+hits+'/3','#ffb18d',1.1);note(130,.4,.48,'sawtooth',24)
   }
 }
+const pickups=['pierce','spring','phase','boost','shield','heal','spring','boost','pierce','shield','spring','boost'];
 function spawnWave(){
-  wave++;
+  const item=pickups[wave++%pickups.length];
   const z=274+rand()*22,car=floor(rand()*3)-1;
   const open=(car+1+(rand()<.5?1:2))%3-1,other=-car-open;
   const pair=elapsed>20&&rand()<min(.68,.32+elapsed/300);
   objects.push({z,lane:car,type:1+floor(rand()*3)});
   if(pair)objects.push({z,lane:other,type:1+floor(rand()*3)});
   // Keep the spring 32 metres behind its car, even while recovering from a crash.
-  if(wave%4===2)objects.push({z:z-32,lane:car,item:'spring'});
-  else{
-    const pickupLane=wave%4===1&&!pair?other:open;
-    objects.push({z:z-30,lane:pickupLane,item:wave%4===1?'shield':'boost'})
-  }
+  if(item==='spring')objects.push({z:z-32,lane:car,item});
+  else objects.push({z:z-30,lane:open,item});
   if(!pair&&wave%2===0)objects.push({z:z-30,lane:other,item:'banana'})
 }
 function update(dt){
@@ -594,6 +644,7 @@ function update(dt){
     if(noticeTime<=0)notify('巡航提速 · '+cruise+' km/h','#ffdf74',1.25)
   }
   boost=max(0,boost-dt);shake=max(0,shake-dt);noticeTime-=dt;
+  phase=phase>dt+1e-9?phase-dt:0;shatter=max(0,shatter-dt);
   jump=max(0,jump-dt);slip=max(0,slip-dt);
   const step=dt*(slip>0?1.55:4.8);
   lane+=limit(target-lane,-step,step);
@@ -602,7 +653,8 @@ function update(dt){
   const travel=speed/3.6*dt;pos+=travel;
   for(const o of objects){
     o.z-=travel-(!o.item||o.item==='spring'?19*dt:0);
-    if(o.hit||jump>0||o.z>(o.item?2:5)||o.z< -1.5||!overlap(lane,.56,o.lane,.54,.86))continue;
+    if(o.hit||o.passed||jump>0||o.z>(o.item?2:5)||o.z< -1.5||!overlap(lane,.56,o.lane,.54,.86))continue;
+    if(!o.item&&phase>0){o.passed=true;continue}
     collect(o);
     if(mode==='end')return
   }
