@@ -550,7 +550,7 @@ function start(){
   lane=target=pos=speed=boost=shake=hits=jump=slip=elapsed=wave=beat=nextBeat=0;
   shield=pierce=false;phase=shatter=0;cruise=200;
   objects=[{z:76,lane:0,item:'spring'},{z:108,lane:0,type:2},{z:212,lane:1,type:1},
-    {z:246,lane:-1,item:'boost'},{z:246,lane:0,item:'banana'}];
+    {z:246,lane:-1,item:'boost'},{z:246,lane:0,item:'phase'},{z:246,lane:1,item:'banana'}];
   seed=10+floor(Math.random()*20000);
   notify('保持直行，踩弹簧腾空 3 秒','#c4ffaf',2.8);note(330,.35,.5,'triangle',880);last=performance.now();hud()
 }
@@ -601,7 +601,7 @@ function collect(o){
   o.hit=true;
   if(o.item==='spring'){
     launchHeight=jumpHeight();jump=flight;slip=0;speed=max(speed,200);
-    notify('空中换道也能拾取道具','#a0ffab',1.2);note(165,.38,.52,'triangle',990);note(660,.35,.25,'sine',330,.28)
+    notify('腾空 · 自动吸取同车道道具','#a0ffab',1.2);note(165,.38,.52,'triangle',990);note(660,.35,.25,'sine',330,.28)
   }else if(o.item==='boost'){
     boost=2.35;notify('极速推进','#8cffff',1.05);note(190,.6,.34,'triangle',1120)
   }else if(o.item==='shield'){
@@ -613,7 +613,7 @@ function collect(o){
   }else if(o.item==='pierce'){
     pierce=true;notify('穿甲就绪','#ffbc72',1);note(145,.3,.25,'square',510)
   }else if(o.item==='phase'){
-    phase=5;notify('虚化 · 穿过车流','#85ffe3',1);note(880,.7,.35,'sine',185)
+    phase=5;notify(jump>0?'空中拾取 · 虚化 5 秒':'虚化 · 穿过车流','#85ffe3',1);note(880,.7,.35,'sine',185)
   }else if(!o.item&&pierce){
     pierce=false;shatter=.52;shatterLane=o.lane;
     notify('穿甲击碎','#ffbc72',.85);note(260,.24,.45,'sawtooth',36)
@@ -637,7 +637,11 @@ function spawnWave(){
   if(pair)objects.push({z,lane:other,type:1+floor(rand()*3)});
   // Keep the spring 32 metres behind its car, even while recovering from a crash.
   if(item==='spring')objects.push({z:z-32,lane:car,item});
-  else objects.push({z:z-30,lane:open,item});
+  else{
+    // Keep the next pickup behind the spring until takeoff so it cannot overtake it.
+    const spring=objects.find(o=>o.item==='spring'&&o.z>2);
+    objects.push({z:spring?spring.z+92:z-30,lane:open,item,spring})
+  }
   if(!pair&&wave%2===0)objects.push({z:z-30,lane:other,item:'banana'})
 }
 function update(dt){
@@ -656,8 +660,12 @@ function update(dt){
   speed+=limit(top-speed,-dt*58,dt*(boost>0?220:speed<100?102:65));
   const travel=speed/3.6*dt;pos+=travel;
   for(const o of objects){
-    o.z-=travel-(!o.item||o.item==='spring'?19*dt:0);
-    if(o.hit||o.passed||o.z>(o.item?2:5)||o.z< -1.5||!overlap(lane,.56,o.lane,.54,.86))continue;
+    const moving=!o.item||o.item==='spring'||o.spring?.z>2;
+    o.z-=travel-(moving?19*dt:0);
+    if(o.hit||o.passed)continue;
+    if(jump>0&&o.item&&o.item!=='banana'){
+      if(o.z>36||o.z< -6||abs(lane-o.lane)>=.5)continue
+    }else if(o.z>(o.item?2:5)||o.z< -1.5||!overlap(lane,.56,o.lane,.54,.86))continue;
     if(!o.item&&(jump>0||phase>0)){o.passed=true;continue}
     collect(o);
     if(mode==='end')return
